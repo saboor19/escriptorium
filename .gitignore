@@ -13,7 +13,6 @@ app/homepage/
 *.log
 front/node_modules
 front/dist
-variables.env
 .vscode/*
 .idea
 .venv
