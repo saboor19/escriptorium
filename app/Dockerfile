@@ -1,38 +1,47 @@
+# Use Python 3.8 slim as base
 FROM python:3.8-slim
 
-# set environment variables
+# Avoids Python writing .pyc files to disc
 ENV PYTHONDONTWRITEBYTECODE 1
+# Ensures stdout and stderr are flushed
 ENV PYTHONUNBUFFERED 1
-ENV DEBIAN_FRONTEND=non-interactive
+ENV DEBIAN_FRONTEND=noninteractive
 
-# set work directory
+# Create working directory
 WORKDIR /usr/src/app
 
-# Install base Debian packages
-# and cleanup afterwards to reduce image size
-RUN apt-get update -q && \
-    apt-get -y -qq install --no-install-recommends netcat-traditional jpegoptim \
-    pngcrush libvips libffi-dev git build-essential && \
+# Install system dependencies
+RUN apt-get update -qq && \
+    apt-get install -y --no-install-recommends \
+    netcat-traditional \
+    jpegoptim \
+    pngcrush \
+    libvips \
+    libffi-dev \
+    build-essential \
+    git \
+    default-jre \
+    default-jdk \
+    ant && \
     apt-get clean && \
     rm -rf /var/lib/apt/lists/*
 
+# Add a non-root user
+RUN addgroup --system uwsgi && \
+    adduser --system --no-create-home --ingroup uwsgi uwsgi
 
-# Install OpenJDK
-RUN echo "Installing jvm" && \
-    apt update && \
-    apt install -y default-jre default-jdk && \
-    apt-get install -y ant && \
-    apt-get clean;
+# Upgrade pip
+RUN pip install --upgrade pip
 
-# Set JAVA_HOME
-RUN export JAVA_HOME=$(dirname $(dirname $(readlink -f  /usr/bin/java)))
+# Copy and install Python dependencies
+COPY ./requirements.txt ./
+RUN pip install --no-cache-dir -r requirements.txt
 
-# Add non privileged user to run the app
-RUN addgroup --system uwsgi
-RUN adduser --system --no-create-home --ingroup uwsgi uwsgi
+# Copy the rest of the application
+COPY . .
 
-RUN pip install -q --upgrade pip
+# Ensure entrypoint has executable permissions
+RUN chmod +x /usr/src/app/entrypoint.sh
 
-# Install Python packages and remove cache
-COPY ./requirements.txt /usr/src/app/requirements.txt
-RUN pip --no-cache-dir install -q -r requirements.txt
+# Set entrypoint
+ENTRYPOINT ["/usr/src/app/entrypoint.sh"]
